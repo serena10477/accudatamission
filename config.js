@@ -1,7 +1,7 @@
 // 活動資訊與 Google Sheets 網址設定
 window.APP_CONFIG = {
-  EVENT_DATE: "尚未確定",
-  EVENT_LOCATION: "尚未確定",
+  EVENT_DATE: "2026-12-15(二) 18:30",
+  EVENT_LOCATION: "精藤大會議室",
   EVENT_ASSEMBLY: "集合資訊待公布",
   GOOGLE_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbzx9-4v2HvQXsvcImR9EIQHEcmKsUv4cFNE2qb-ry98MCwINZJvcvLj9QNghDjdXSSz/exec"
 };
