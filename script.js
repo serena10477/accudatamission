@@ -178,6 +178,10 @@ document.querySelectorAll(".next").forEach(button => button.addEventListener("cl
 document.querySelectorAll(".choice").forEach(button => {
   button.addEventListener("click", () => {
     attendance = button.dataset.choice;
+    if (attendance === "無法參加") {
+      document.getElementById("restart").click();
+      return;
+    }
     document.getElementById("formIntro").textContent =
       attendance === "願意參加"
         ? "任務接受確認。請輸入姓名，完成特工身分識別。"
