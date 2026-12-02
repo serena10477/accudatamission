@@ -3,9 +3,29 @@ const progress = document.getElementById("progress");
 const sceneCount = document.getElementById("sceneCount");
 const countdownEl = document.getElementById("countdown");
 const countdownStatus = document.getElementById("countdownStatus");
+const agentForm = document.getElementById("agentForm");
+const formIntro = document.getElementById("formIntro");
+const agentNameInput = document.getElementById("agentName");
+const formError = document.getElementById("formError");
+const submitButton = agentForm.querySelector("button[type=submit]");
+const finalName = document.getElementById("finalName");
+const cardName = document.getElementById("cardName");
+const agentNumbers = document.querySelectorAll(".agent-number strong, .card-data div:first-child strong");
+const cardStatus = document.getElementById("cardStatus");
+const finalCopy = document.getElementById("finalCopy");
+const initialFormIntro = formIntro.textContent;
+const initialAgentNumbers = Array.from(agentNumbers, element => element.textContent);
+const initialSubmitHTML = submitButton.innerHTML;
+const initialFinalCopy = finalCopy.innerHTML;
+const initialCountdownStatus = countdownStatus.textContent;
+const initialCardName = cardName.textContent;
+const initialCardStatus = cardStatus.textContent;
+const initialSoundToggleText = document.getElementById("soundToggle").textContent;
+const initialSoundTogglePressed = document.getElementById("soundToggle").getAttribute("aria-pressed");
 let current = 0;
 let attendance = "";
 let agentName = "";
+let resetVersion = 0;
 let countdownStarted = false;
 let remainingSeconds = 120;
 let countdownTimer = null;
@@ -33,12 +53,7 @@ function updateCountdown() {
     document.body.classList.add("critical");
   }
   if (remainingSeconds <= 0) {
-    clearInterval(countdownTimer);
-    countdownStatus.textContent = "BREACH LEVEL: CRITICAL";
-    countdownEl.textContent = "00:00";
-    document.body.classList.add("critical");
-    playAlarm(true);
-    triggerGlitch();
+    document.getElementById("restart").click();
     return;
   }
   if (remainingSeconds <= 10 && remainingSeconds !== lastAlarmSecond) {
@@ -182,25 +197,23 @@ document.querySelectorAll(".choice").forEach(button => {
       document.getElementById("restart").click();
       return;
     }
-    document.getElementById("formIntro").textContent =
+    formIntro.textContent =
       attendance === "願意參加"
         ? "任務接受確認。請輸入姓名，完成特工身分識別。"
         : "已收到你的回覆。仍請留下姓名，以便時空管理局完成出勤紀錄。";
     showScene(5);
-    document.getElementById("agentName").focus({preventScroll:true});
+    agentNameInput.focus({preventScroll:true});
   });
 });
 
-document.getElementById("agentForm").addEventListener("submit", async event => {
+agentForm.addEventListener("submit", async event => {
   event.preventDefault();
-  const input = document.getElementById("agentName");
-  const error = document.getElementById("formError");
-  agentName = input.value.trim();
-  if (!agentName) { error.textContent = "請輸入姓名後再確認入檔。"; return; }
-  error.textContent = "";
-  const submit = event.currentTarget.querySelector("button[type=submit]");
-  submit.disabled = true;
-  submit.innerHTML = "資料傳輸中…";
+  agentName = agentNameInput.value.trim();
+  if (!agentName) { formError.textContent = "請輸入姓名後再確認入檔。"; return; }
+  formError.textContent = "";
+  const submissionVersion = resetVersion;
+  submitButton.disabled = true;
+  submitButton.innerHTML = "資料傳輸中…";
 
   const token = createSubmissionToken();
   const record = {
@@ -219,6 +232,7 @@ document.getElementById("agentForm").addEventListener("submit", async event => {
         headers: {"Content-Type": "text/plain;charset=utf-8"},
         body: JSON.stringify(record)
       });
+      if (submissionVersion !== resetVersion) return;
       const result = await lookupRegistration(token);
       if (!result || !result.agentNumber) throw new Error("尚未取得特工編號");
       assignedNumber = result.agentNumber;
@@ -227,30 +241,63 @@ document.getElementById("agentForm").addEventListener("submit", async event => {
       assignedNumber = "0001";
     }
 
-    document.getElementById("finalName").textContent = `特工姓名｜${agentName}`;
-    document.getElementById("cardName").textContent = agentName;
-    document.querySelectorAll(".agent-number strong, .card-data div:first-child strong").forEach(el => {
+    if (submissionVersion !== resetVersion) return;
+    finalName.textContent = `特工姓名｜${agentName}`;
+    cardName.textContent = agentName;
+    agentNumbers.forEach(el => {
       el.textContent = assignedNumber;
     });
-    document.getElementById("cardStatus").textContent =
+    cardStatus.textContent =
       attendance === "願意參加" ? "MISSION ACCEPTED" : "UNAVAILABLE";
-    document.getElementById("finalCopy").innerHTML =
+    finalCopy.innerHTML =
       attendance === "願意參加"
         ? "歡迎加入時空特勤小隊。<br>時空的未來，就交給各位了。"
         : "已收到你的出勤回覆。<br>期待未來有機會與你並肩作戰。";
     if (soundEnabled) playAlarm(false);
     showScene(6);
   } catch (err) {
-    error.textContent = "資料傳輸或特工編號取得失敗，請確認網路及 Google Sheet 設定後重試。";
+    if (submissionVersion !== resetVersion) return;
+    formError.textContent = "資料傳輸或特工編號取得失敗，請確認網路及 Google Sheet 設定後重試。";
     console.error(err);
   } finally {
-    submit.disabled = false;
-    submit.innerHTML = '確認入檔 <span>→</span>';
+    if (submissionVersion === resetVersion) {
+      submitButton.disabled = false;
+      submitButton.innerHTML = initialSubmitHTML;
+    }
   }
 });
 
 document.getElementById("printCard").addEventListener("click", () => window.print());
-document.getElementById("restart").addEventListener("click", () => showScene(0));
+document.getElementById("restart").addEventListener("click", () => {
+  resetVersion += 1;
+  if (countdownTimer !== null) clearInterval(countdownTimer);
+  countdownTimer = null;
+  countdownStarted = false;
+  remainingSeconds = 120;
+  lastAlarmSecond = -1;
+  attendance = "";
+  agentName = "";
+  countdownEl.textContent = formatTime(remainingSeconds);
+  countdownStatus.textContent = initialCountdownStatus;
+  document.body.classList.remove("critical", "glitch-hit");
+  agentForm.reset();
+  formIntro.textContent = initialFormIntro;
+  formError.textContent = "";
+  submitButton.disabled = false;
+  submitButton.innerHTML = initialSubmitHTML;
+  finalName.textContent = "";
+  cardName.textContent = initialCardName;
+  agentNumbers.forEach((element, index) => {
+    element.textContent = initialAgentNumbers[index];
+  });
+  cardStatus.textContent = initialCardStatus;
+  finalCopy.innerHTML = initialFinalCopy;
+  soundEnabled = false;
+  soundToggle.setAttribute("aria-pressed", initialSoundTogglePressed);
+  soundToggle.textContent = initialSoundToggleText;
+  stopAmbient();
+  showScene(0);
+});
 
 // Starfield: lightweight canvas animation, adapts to screen size.
 (() => {
