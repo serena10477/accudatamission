@@ -258,7 +258,7 @@ document.querySelectorAll(".choice").forEach(button => {
 agentForm.addEventListener("submit", async event => {
   event.preventDefault();
   agentName = agentNameInput.value.trim();
-  if (!agentName) { formError.textContent = "請輸入姓名後再確認入檔。"; return; }
+  if (!agentName) { formError.textContent = "請輸入姓名後再確認提交。"; return; }
   formError.textContent = "";
   const submissionVersion = resetVersion;
   submitButton.disabled = true;
