@@ -23,7 +23,7 @@ const initialCardStatus = cardStatus.textContent;
 const initialSoundToggleText = document.getElementById("soundToggle").textContent;
 const initialSoundTogglePressed = document.getElementById("soundToggle").getAttribute("aria-pressed");
 
-const INITIAL_COUNTDOWN_SECONDS = 60;
+const INITIAL_COUNTDOWN_SECONDS = 120;
 let current = 0;
 let attendance = "";
 let agentName = "";
