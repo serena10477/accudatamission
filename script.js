@@ -22,30 +22,42 @@ const initialCardName = cardName.textContent;
 const initialCardStatus = cardStatus.textContent;
 const initialSoundToggleText = document.getElementById("soundToggle").textContent;
 const initialSoundTogglePressed = document.getElementById("soundToggle").getAttribute("aria-pressed");
+
+const INITIAL_COUNTDOWN_SECONDS = 120;
 let current = 0;
 let attendance = "";
 let agentName = "";
 let resetVersion = 0;
 let countdownStarted = false;
-let remainingSeconds = 120;
+let remainingSeconds = INITIAL_COUNTDOWN_SECONDS;
 let countdownTimer = null;
 let audioContext = null;
 let ambientNodes = [];
 let soundEnabled = false;
 let lastAlarmSecond = -1;
 
+function formatAgentNumber(rawNumber) {
+  if (rawNumber === null || rawNumber === undefined) return "0001";
+  const digitsOnly = String(rawNumber).replace(/\D/g, "");
+  const numericValue = digitsOnly ? parseInt(digitsOnly, 10) : 1;
+  return String(Math.max(1, numericValue)).padStart(4, "0");
+}
+
 function showScene(index) {
   current = Math.max(0, Math.min(index, scenes.length - 1));
   scenes.forEach((scene, i) => scene.classList.toggle("active", i === current));
   progress.style.width = `${((current + 1) / scenes.length) * 100}%`;
   sceneCount.textContent = `${String(current + 1).padStart(2, "0")} / ${String(scenes.length).padStart(2, "0")}`;
-  window.scrollTo({top: 0, behavior: "smooth"});
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
+
 function formatTime(total) {
-  const mins = Math.floor(total / 60);
-  const secs = total % 60;
+  const safeTotal = Math.max(0, total);
+  const mins = Math.floor(safeTotal / 60);
+  const secs = safeTotal % 60;
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
+
 function updateCountdown() {
   countdownEl.textContent = formatTime(remainingSeconds);
   if (remainingSeconds <= 20 && remainingSeconds > 0) {
@@ -53,7 +65,7 @@ function updateCountdown() {
     document.body.classList.add("critical");
   }
   if (remainingSeconds <= 0) {
-    document.getElementById("restart").click();
+    resetToMainScreen();
     return;
   }
   if (remainingSeconds <= 10 && remainingSeconds !== lastAlarmSecond) {
@@ -63,12 +75,49 @@ function updateCountdown() {
   }
   remainingSeconds -= 1;
 }
+
 function startCountdown() {
   if (countdownStarted) return;
   countdownStarted = true;
+  remainingSeconds = INITIAL_COUNTDOWN_SECONDS;
+  lastAlarmSecond = -1;
   updateCountdown();
   countdownTimer = setInterval(updateCountdown, 1000);
 }
+
+function resetToMainScreen() {
+  resetVersion += 1;
+  if (countdownTimer !== null) {
+    clearInterval(countdownTimer);
+    countdownTimer = null;
+  }
+  countdownStarted = false;
+  remainingSeconds = INITIAL_COUNTDOWN_SECONDS;
+  lastAlarmSecond = -1;
+  attendance = "";
+  agentName = "";
+  countdownEl.textContent = formatTime(remainingSeconds);
+  countdownStatus.textContent = initialCountdownStatus;
+  document.body.classList.remove("critical", "glitch-hit");
+  agentForm.reset();
+  formIntro.textContent = initialFormIntro;
+  formError.textContent = "";
+  submitButton.disabled = false;
+  submitButton.innerHTML = initialSubmitHTML;
+  finalName.textContent = "";
+  cardName.textContent = initialCardName;
+  agentNumbers.forEach((element, index) => {
+    element.textContent = initialAgentNumbers[index];
+  });
+  cardStatus.textContent = initialCardStatus;
+  finalCopy.innerHTML = initialFinalCopy;
+  soundEnabled = false;
+  soundToggle.setAttribute("aria-pressed", initialSoundTogglePressed);
+  soundToggle.textContent = initialSoundToggleText;
+  stopAmbient();
+  showScene(0);
+}
+
 function triggerGlitch() {
   document.body.classList.remove("glitch-hit");
   void document.body.offsetWidth;
@@ -90,7 +139,6 @@ function lookupRegistration(token, timeoutMs = 18000) {
     const endpoint = window.APP_CONFIG && window.APP_CONFIG.GOOGLE_SCRIPT_URL;
     if (!endpoint) return resolve(null);
     const callbackName = `tcaCallback_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-    const started = Date.now();
     let settled = false;
     let retryTimer = null;
     let timeoutTimer = null;
@@ -137,6 +185,7 @@ function ensureAudio() {
   if (audioContext.state === "suspended") audioContext.resume();
   return true;
 }
+
 function startAmbient() {
   if (!ensureAudio() || ambientNodes.length) return;
   const master = audioContext.createGain();
@@ -153,6 +202,7 @@ function startAmbient() {
   });
   ambientNodes.push(master);
 }
+
 function stopAmbient() {
   ambientNodes.forEach(node => {
     try { if (node instanceof OscillatorNode) node.stop(); } catch (_) {}
@@ -160,6 +210,7 @@ function stopAmbient() {
   });
   ambientNodes = [];
 }
+
 function playAlarm(finalAlarm) {
   if (!soundEnabled || !ensureAudio()) return;
   const now = audioContext.currentTime;
@@ -174,6 +225,7 @@ function playAlarm(finalAlarm) {
   osc.connect(gain); gain.connect(audioContext.destination);
   osc.start(now); osc.stop(now + (finalAlarm ? 0.85 : 0.3));
 }
+
 const soundToggle = document.getElementById("soundToggle");
 soundToggle.addEventListener("click", () => {
   soundEnabled = !soundEnabled;
@@ -194,15 +246,12 @@ document.querySelectorAll(".choice").forEach(button => {
   button.addEventListener("click", () => {
     attendance = button.dataset.choice;
     if (attendance === "無法參加") {
-      document.getElementById("restart").click();
+      resetToMainScreen();
       return;
     }
-    formIntro.textContent =
-      attendance === "願意參加"
-        ? "任務接受確認。請輸入姓名，完成特工身分識別。"
-        : "已收到你的回覆。仍請留下姓名，以便時空管理局完成出勤紀錄。";
+    formIntro.textContent = "任務接受確認。請輸入姓名，完成特工身分識別。";
     showScene(5);
-    agentNameInput.focus({preventScroll:true});
+    agentNameInput.focus({ preventScroll: true });
   });
 });
 
@@ -223,22 +272,22 @@ agentForm.addEventListener("submit", async event => {
     name: agentName,
     submissionToken: token
   };
-  let assignedNumber = "PENDING";
+  let assignedNumber = "0001";
 
   try {
     if (window.APP_CONFIG && window.APP_CONFIG.GOOGLE_SCRIPT_URL) {
       await fetch(window.APP_CONFIG.GOOGLE_SCRIPT_URL, {
         method: "POST", mode: "no-cors",
-        headers: {"Content-Type": "text/plain;charset=utf-8"},
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify(record)
       });
       if (submissionVersion !== resetVersion) return;
       const result = await lookupRegistration(token);
       if (!result || !result.agentNumber) throw new Error("尚未取得特工編號");
-      assignedNumber = result.agentNumber;
+      assignedNumber = formatAgentNumber(result.agentNumber);
     } else {
       console.info("Google Apps Script URL not configured. Demo record:", record);
-      assignedNumber = "0001";
+      assignedNumber = formatAgentNumber(1);
     }
 
     if (submissionVersion !== resetVersion) return;
@@ -268,36 +317,7 @@ agentForm.addEventListener("submit", async event => {
 });
 
 document.getElementById("printCard").addEventListener("click", () => window.print());
-document.getElementById("restart").addEventListener("click", () => {
-  resetVersion += 1;
-  if (countdownTimer !== null) clearInterval(countdownTimer);
-  countdownTimer = null;
-  countdownStarted = false;
-  remainingSeconds = 120;
-  lastAlarmSecond = -1;
-  attendance = "";
-  agentName = "";
-  countdownEl.textContent = formatTime(remainingSeconds);
-  countdownStatus.textContent = initialCountdownStatus;
-  document.body.classList.remove("critical", "glitch-hit");
-  agentForm.reset();
-  formIntro.textContent = initialFormIntro;
-  formError.textContent = "";
-  submitButton.disabled = false;
-  submitButton.innerHTML = initialSubmitHTML;
-  finalName.textContent = "";
-  cardName.textContent = initialCardName;
-  agentNumbers.forEach((element, index) => {
-    element.textContent = initialAgentNumbers[index];
-  });
-  cardStatus.textContent = initialCardStatus;
-  finalCopy.innerHTML = initialFinalCopy;
-  soundEnabled = false;
-  soundToggle.setAttribute("aria-pressed", initialSoundTogglePressed);
-  soundToggle.textContent = initialSoundToggleText;
-  stopAmbient();
-  showScene(0);
-});
+document.getElementById("restart").addEventListener("click", resetToMainScreen);
 
 // Starfield: lightweight canvas animation, adapts to screen size.
 (() => {
@@ -310,23 +330,23 @@ document.getElementById("restart").addEventListener("click", () => {
     canvas.width = w * dpr; canvas.height = h * dpr;
     canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    stars = Array.from({length: Math.min(230, Math.floor(w*h/5500))}, () => ({
-      x: Math.random()*w, y: Math.random()*h,
-      r: Math.random()*1.35+.2, a: Math.random()*.7+.15,
-      speed: Math.random()*.22+.035, phase: Math.random()*6.28
+    stars = Array.from({ length: Math.min(230, Math.floor(w * h / 5500)) }, () => ({
+      x: Math.random() * w, y: Math.random() * h,
+      r: Math.random() * 1.35 + .2, a: Math.random() * .7 + .15,
+      speed: Math.random() * .22 + .035, phase: Math.random() * 6.28
     }));
   }
   let tick = 0;
   function draw() {
-    ctx.clearRect(0,0,w,h); tick += .01;
+    ctx.clearRect(0, 0, w, h); tick += .01;
     for (const s of stars) {
-      s.y += s.speed; if (s.y > h) {s.y = -2; s.x = Math.random()*w;}
-      const alpha = s.a * (.65 + .35*Math.sin(tick*1.8+s.phase));
+      s.y += s.speed; if (s.y > h) { s.y = -2; s.x = Math.random() * w; }
+      const alpha = s.a * (.65 + .35 * Math.sin(tick * 1.8 + s.phase));
       ctx.fillStyle = `rgba(190,225,255,${alpha})`;
-      ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
     }
     requestAnimationFrame(draw);
   }
-  window.addEventListener("resize", resize, {passive:true});
+  window.addEventListener("resize", resize, { passive: true });
   resize(); draw();
 })();
