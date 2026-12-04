@@ -2,7 +2,7 @@
 window.APP_CONFIG = {
   EVENT_DATE: "2026-12-15(二) 18:30",
   EVENT_LOCATION: "精藤大會議室",
-  EVENT_ASSEMBLY: "集合資訊待公布",
+  EVENT_ASSEMBLY: "活動前提供晚餐，請準時集合報到",
   GOOGLE_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbzx9-4v2HvQXsvcImR9EIQHEcmKsUv4cFNE2qb-ry98MCwINZJvcvLj9QNghDjdXSSz/exec"
 };
 document.addEventListener("DOMContentLoaded", () => {
